@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Echoes of the Lost Forest</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+:root{--ink:#e9f5d7;--gold:#f5d77b;--panel:#13251f;--line:#6d9870;--muted:#a9c5a0}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#091711;color:var(--ink);font-family:'VT323',monospace}
+#game{display:block;width:100vw;height:100vh;image-rendering:pixelated;touch-action:none}
+#hud{position:fixed;inset:0;pointer-events:none}
+.brand{position:absolute;top:13px;left:14px;font:10px 'Press Start 2P';line-height:1.7;color:#f7e7a2;text-shadow:2px 2px #18251a;max-width:240px}
+#quest{position:absolute;top:14px;right:14px;min-width:190px;max-width:260px;background:#10251ddd;border:2px solid #8ba96c;padding:9px 12px;box-shadow:4px 4px #07100b;font-size:19px}
+#quest b{font:8px 'Press Start 2P';color:#f5d77b;display:block;margin-bottom:7px}
+#questText{line-height:1.2}
+#status{position:absolute;left:14px;bottom:14px;background:#10251ddd;border:2px solid #789568;padding:7px 10px;font-size:18px}
+#toast{position:absolute;top:75px;left:50%;transform:translateX(-50%);background:#13251fee;border:2px solid #d5c47c;padding:8px 15px;font-size:20px;opacity:0;transition:opacity .2s;white-space:nowrap}
+#toast.show{opacity:1}
+#hint{position:absolute;bottom:16px;right:14px;background:#10251dcc;padding:6px 10px;border:1px solid #789568;font-size:17px}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#06120ddd;z-index:5;padding:18px}
+.panel{width:min(680px,96vw);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#1b382b,#10241d);border:4px solid #9dbb78;box-shadow:0 0 0 5px #07130d,10px 10px #0009;padding:clamp(16px,4vw,30px);text-align:center}
+h1{font:clamp(16px,3vw,25px)/1.7 'Press Start 2P';color:#f6e5a0;margin:8px 0 12px;text-shadow:3px 3px #594b2c}
+h2{font:12px 'Press Start 2P';color:#f5d77b;line-height:1.8}
+p{font-size:23px;line-height:1.25;margin:12px auto;color:#d5e8c9}
+.tag{font-size:20px;color:#f1d98b;margin:8px 0 20px}.rune{display:inline-block;color:#bfffc9;text-shadow:0 0 12px #8dffc5;font-size:25px;margin:0 5px}.lore{color:#f5d77b;font-style:italic}
+button{font:19px 'VT323',monospace;color:#f4f3d8;background:#315b3d;border:2px solid #a8c77d;padding:8px 16px;margin:5px;cursor:pointer;box-shadow:3px 3px #08120c}
+button:hover,button:focus{background:#527a4b;outline:2px solid #f4d77d}
+button:disabled{opacity:.4;cursor:default}
+.small{font-size:17px;color:#b7cdb0}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#dialogue{position:fixed;z-index:4;bottom:22px;left:50%;transform:translateX(-50%);width:min(760px,94vw);background:#10241ff5;border:3px solid #c4cb86;box-shadow:5px 5px #050b08;padding:14px 18px;display:none}
+#speaker{font:9px 'Press Start 2P';color:#f5d77b;margin-bottom:8px}
+#words{font-size:23px;line-height:1.25;min-height:50px}
+#dialogue button{float:right}
+#mobile{position:fixed;inset:auto 0 0;display:none;pointer-events:none;z-index:3}
+.pad{position:absolute;bottom:18px;left:18px;width:128px;height:128px;border-radius:50%;background:#17332699;border:2px solid #9cbd7c;pointer-events:auto;touch-action:none}
+.knob{position:absolute;left:39px;top:39px;width:46px;height:46px;border-radius:50%;background:#b6ce8caa;border:2px solid #e7edc0}
+.mbuttons{position:absolute;right:12px;bottom:18px;display:grid;grid-template-columns:repeat(2,58px);gap:8px;pointer-events:auto}
+.mbuttons button{width:58px;height:52px;margin:0;padding:0;font-size:16px;background:#193a2ddd}
+@media(pointer:coarse){#mobile{display:block}#hint{display:none}.brand{font-size:8px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="brand">ECHOES OF THE<br>LOST FOREST</div>
+ <div id="quest"><b>YOUR JOURNEY</b><div id="questText">Find the old keeper in Greenwood.</div></div>
+ <div id="status">♥ ♥ ♥ &nbsp; ◈ 0/5 &nbsp; ✧ ECHO READY</div>
+ <div id="toast"></div>
+ <div id="hint">WASD / arrows · E interact · SPACE echo · I bag · M map · ESC pause</div>
+</div>
+<div id="dialogue"><div id="speaker"></div><div id="words"></div><button id="next">Continue ▸</button></div>
+<div id="mobile"><div class="pad" id="pad"><div class="knob" id="knob"></div></div><div class="mbuttons"><button id="mInteract">TALK</button><button id="mEcho">ECHO</button><button id="mBag">BAG</button><button id="mMap">MAP</button></div></div>
+<div class="overlay" id="titleScreen"><div class="panel">
+ <div class="small">✦ AN ORIGINAL PIXEL-ART ADVENTURE ✦</div><h1>ECHOES OF THE<br>LOST FOREST</h1>
+ <div class="tag">Every forest has a memory. Some are waiting to be remembered.</div>
+ <p>The guardian tree has fallen silent. Five memories have scattered across Aetheria. Follow their echoes, help the forest folk, and decide what the forest will become.</p>
+ <div class="row"><button id="start">Begin your journey</button><button id="continue" style="display:none">Continue saved game</button></div>
+ <p class="small">Move: WASD / arrows · Interact: E · Echo Vision: Space<br>Inventory: I · Map: M · Pause: Esc. Mobile: use the on-screen controls.</p>
+</div></div>
+<div class="overlay" id="menu" style="display:none"><div class="panel" id="menuPanel"></div></div>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=960,H=600,scale=1,cam={x:0,y:0},last=0,toastTimer=0;
+function resize(){W=innerWidth;H=innerHeight;canvas.width=Math.floor(W*devicePixelRatio);canvas.height=Math.floor(H*devicePixelRatio);ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);ctx.imageSmoothingEnabled=false}
+addEventListener('resize',resize);resize();
+const TILE=32,world={w:2400,h:1800};
+const player={x:380,y:420,w:20,h:24,speed:170,face:'down',step:0};
+let keys={},touch={x:0,y:0},echo=false,dialogue=null,menuOpen=false,paused=false,started=false;
+let game={memories:[],items:[],flags:{keeper:false,woods:false,ruins:false,cave:false,tree:false},decisions:[],chests:[],time:0,ending:null,health:3,energy:100,visited:[],puzzle:0,puzzleSolved:{dial:false,chime:false},seeds:0};
+const regions=[
+{name:'Greenwood Village',x:150,y:180,w:620,h:470,color:'#355e3c'},
+{name:'Whispering Woods',x:780,y:100,w:700,h:700,color:'#244d35'},
+{name:'Forgotten Ruins',x:1460,y:170,w:620,h:560,color:'#625d46'},
+{name:'Crystal Caves',x:790,y:1030,w:700,h:570,color:'#263c58'},
+{name:'Guardian Tree',x:1660,y:1030,w:620,h:600,color:'#31533d'}
+];
+const npcs=[
+{x:420,y:380,name:'Mira, the Keeper',kind:'keeper',color:'#e8c27d'},
+{x:1020,y:360,name:'Pip, the Fox',kind:'fox',color:'#dc985c'},
+{x:1690,y:410,name:'Stone Scribe',kind:'scribe',color:'#b6b9a1'},
+{x:1120,y:1260,name:'Lumen, the Moth',kind:'moth',color:'#c9b9ee'},
+{x:1930,y:1300,name:'The Rootheart',kind:'tree',color:'#9ecb72'}
+];
+const objects=[
+{x:650,y:300,name:'Old well',type:'well',region:0},
+{x:1170,y:560,name:'Whispering stone',type:'stone',region:1},
+{x:1760,y:570,name:'Sun dial',type:'dial',region:2},
+{x:1300,y:1430,name:'Crystal chime',type:'chime',region:3},
+{x:1990,y:1510,name:'Guardian roots',type:'roots',region:4},
+{x:910,y:690,name:'Forgotten trail',type:'path',region:1},
+{x:570,y:610,name:'Firefly garden',type:'garden',region:0}
+];
+const memoryNames=['The First Dawn','A Promise Kept','The Shape of Courage','A Song Beneath Stone','The Forest Remembers'];
+const memoryPlaces=[{x:650,y:300},{x:1170,y:560},{x:1760,y:570},{x:1300,y:1430},{x:1990,y:1510}];
+function say(speaker,lines,after){dialogue={speaker,lines,index:0,after};$('speaker').textContent=speaker;$('words').textContent=lines[0];$('dialogue').style.display='block'}
+function advance(){if(!dialogue)return;dialogue.index++;if(dialogue.index>=dialogue.lines.length){let cb=dialogue.after;dialogue=null;$('dialogue').style.display='none';if(cb)cb()}else $('words').textContent=dialogue.lines[dialogue.index]}
+$('next').onclick=advance;
+function notify(t){$('toast').textContent=t;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2200)}
+function save(){localStorage.setItem('echoes-save',JSON.stringify({player:{x:player.x,y:player.y},game}))}
+function load(){try{let s=JSON.parse(localStorage.getItem('echoes-save'));if(!s)return false;player.x=s.player.x;player.y=s.player.y;game=s.game;return true}catch(e){return false}}
+function updateHud(){let n=game.memories.length;$('status').textContent='♥ '.repeat(game.health)+'  ◈ '+n+'/5  ✧ '+(echo?'ECHO ON':'ECHO READY');let q=['Meet Mira in Greenwood Village.','Find the first memory in Whispering Woods.','Explore the Forgotten Ruins and solve the sun dial.','Find the crystal chime deep in the caves.','Reach the Guardian Tree with all five memories.','Choose how Aetheria will remember its past.'];$('questText').textContent=q[Math.min(n,5)];if(game.flags.keeper&&n===0)$('questText').textContent='Search the Whispering Woods for a shimmering trace.'}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
+function hash(x,y){let n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)}
+function drawTree(x,y,size=1,glow=false){let r=glow&&echo; if(r){ctx.fillStyle='#a9f4c544';ctx.beginPath();ctx.arc(x,y-10,35,0,Math.PI*2);ctx.fill()}rect(x-4*size,y-2*size,8*size,17*size,'#795236');rect(x-15*size,y-18*size,30*size,22*size,'#1c432d');rect(x-10*size,y-27*size,20*size,17*size,'#2d6840');rect(x-5*size,y-33*size,10*size,10*size,'#3c8050')}
+function drawWorld(t){ctx.fillStyle='#183b2b';ctx.fillRect(0,0,W,H);
+ // textured ground
+ let sx=Math.floor(cam.x/32),sy=Math.floor(cam.y/32);
+ for(let y=sy;y<sy+Math.ceil(H/32)+2;y++)for(let x=sx;x<sx+Math.ceil(W/32)+2;x++){let px=x*32-cam.x,py=y*32-cam.y;let v=hash(x,y);rect(px,py,32,32,v>.83?'#204632':v<.1?'#1b3d2d':'#1d422f');if(v>.94){rect(px+8,py+10,3,3,'#6b9a55');rect(px+22,py+23,2,4,'#769c58')}}
+ // paths
+ ctx.fillStyle='#756b4b';ctx.fillRect(350-cam.x,390-cam.y,920,54);ctx.fillRect(900-cam.x,410-cam.y,50,850);ctx.fillRect(1160-cam.x,410-cam.y,550,52);ctx.fillRect(1160-cam.x,700-cam.y,50,450);ctx.fillRect(1190-cam.x,1120-cam.y,650,50);ctx.fillRect(1810-cam.x,1120-cam.y,50,400);
+ // water ribbon
+ ctx.fillStyle='#286b7a';ctx.fillRect(730-cam.x,100-cam.y,34,620);ctx.fillRect(730-cam.x,680-cam.y,350,30);ctx.fillRect(1080-cam.x,950-cam.y,38,330);
+ for(let i=0;i<24;i++){let x=744+(i*37%320),y=130+(i*83+t*.035)%520;rect(x-cam.x,y-cam.y,8,2,'#7bc5bf')}
+ // region accents
+ for(let i=0;i<90;i++){let x=150+hash(i,3)*1970,y=130+hash(i,8)*1500;if(hash(i,9)>.45)drawTree(x-cam.x,y-cam.y,.65, true)}
+ // glowing flowers and mushroom clusters
+ for(let i=0;i<42;i++){let x=180+hash(i,51)*2040,y=130+hash(i,52)*1490;let fx=x-cam.x,fy=y-cam.y;if(hash(i,53)>.5){rect(fx,fy,3,3,'#d9d98a');rect(fx-2,fy+3,7,2,'#568c58')}else{rect(fx,fy,5,4,'#d28cbb');rect(fx+1,fy+4,3,4,'#9b784e')}}
+ // ruins
+ for(let i=0;i<7;i++){let x=1510+i%4*115,y=260+Math.floor(i/4)*150;rect(x-cam.x,y-cam.y,70,12,'#89836a');rect(x-cam.x,y-cam.y,10,75,'#9a9274');rect(x+60-cam.x,y-cam.y,10,75,'#716e5e')}
+ // cave entrance
+ rect(930-cam.x,1110-cam.y,150,85,'#101c2a');rect(950-cam.x,1125-cam.y,110,70,'#080e18');
+ // guardian tree
+ drawTree(2010-cam.x,1330-cam.y,5,false);if(game.memories.length===5){ctx.fillStyle='#c4ff9b55';ctx.beginPath();ctx.arc(2010-cam.x,1260-cam.y,150+Math.sin(t/350)*8,0,7);ctx.fill()}
+ // objects
+ objects.forEach((o,i)=>{let x=o.x-cam.x,y=o.y-cam.y;let active=echo&&i<5&&!game.memories.includes(i);if(active){ctx.fillStyle='#a6ffe966';ctx.beginPath();ctx.arc(x,y,38+Math.sin(t/140)*4,0,7);ctx.fill()}if(i===0){rect(x-12,y-10,24,20,'#a7a58a');rect(x-8,y-6,16,12,'#172d28')}else if(i===1){rect(x-12,y-18,24,36,'#71856b');rect(x-7,y-12,14,4,'#b6d9a1')}else if(i===2){rect(x-22,y-22,44,44,'#a08d5c');rect(x-5,y-28,10,56,'#d8c18a')}else if(i===3){rect(x-16,y-22,32,44,'#87b9d5');rect(x-8,y-28,16,8,'#c9f2ff')}else if(i===4){rect(x-22,y-12,44,24,'#8e714a');rect(x-12,y-20,24,8,'#b08c58')}else if(o.type==='garden'){rect(x-10,y-5,20,10,'#4c7c4a');rect(x-3,y-16,6,6,echo?'#caff9a':'#b9b27b');rect(x+8,y-10,4,4,'#f6eaa0')}else{rect(x-8,y-8,16,16,echo?'#aaf5bd':'#756b4b') }});
+ // npc
+ npcs.forEach(n=>{let x=n.x-cam.x,y=n.y-cam.y;rect(x-8,y-13,16,22,n.color);rect(x-7,y-19,14,9,'#e9c9a1');rect(x-5,y-9,3,3,'#18251b');rect(x+3,y-9,3,3,'#18251b');if(Math.hypot(player.x-n.x,player.y-n.y)<90){rect(x-3,y-31,6,5,'#f5d77b');rect(x-1,y-29,2,2,'#3c3b26')}})
+ // player
+ let px=player.x-cam.x,py=player.y-cam.y;rect(px-9,py-8,18,22,'#d6b36f');rect(px-7,py-17,14,12,'#5a3b2a');rect(px-5,py-4,3,3,'#14241c');rect(px+3,py-4,3,3,'#14241c');rect(px-7,py+13,5,5,'#283b39');rect(px+3,py+13,5,5,'#283b39');
+ if(echo){ctx.fillStyle='#7ef3c022';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#9dffd0';ctx.lineWidth=2;ctx.strokeRect(px-18,py-27,36,48);ctx.strokeStyle='#8bffd4aa';ctx.lineWidth=2;ctx.beginPath();ctx.arc(px,py,48+Math.sin(t/120)*7,0,Math.PI*2);ctx.stroke()}
+ // night overlay
+ let night=(Math.sin(t/18000)+1)/2;ctx.fillStyle=`rgba(7,13,35,${.08+night*.33})`;ctx.fillRect(0,0,W,H);
+ // fireflies
+ for(let i=0;i<35;i++){let x=(hash(i,31)*W+Math.sin(t/700+i)*15),y=(hash(i,32)*H+Math.cos(t/900+i)*12);rect(x,y,2,2,echo?'#c5ffe0':'#e6dc8a')}
+}
+function collides(x,y){if(x<80||y<70||x>world.w-70||y>world.h-70)return true; // river is blocked except bridges
+ if(x>720&&x<770&&!(y>385&&y<460))return true;
+ return false}
+function move(dt){let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x,dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+touch.y;let len=Math.hypot(dx,dy);if(len){dx/=len;dy/=len;let nx=player.x+dx*player.speed*dt,ny=player.y+dy*player.speed*dt;if(!collides(nx,player.y))player.x=nx;if(!collides(player.x,ny))player.y=ny;player.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');player.step+=dt*10}cam.x=Math.max(0,Math.min(world.w-W,player.x-W/2));cam.y=Math.max(0,Math.min(world.h-H,player.y-H/2))}
+function nearest(){let all=[...npcs.map(n=>({...n,what:'npc'})),...objects.map(o=>({...o,what:'object'}))];return all.map(o=>({...o,d:Math.hypot(player.x-o.x,player.y-o.y)})).filter(o=>o.d<65).sort((a,b)=>a.d-b.d)[0]}
+function getMemory(i){if(game.memories.includes(i))return;game.memories.push(i);game.items.push(memoryNames[i]);notify('Memory found: '+memoryNames[i]);updateHud();save()}
+function interact(){if(dialogue||menuOpen)return;let o=nearest();if(!o){notify('Nothing nearby. Try Echo Vision near unusual places.');return}
+ if(o.what==='npc'){
+  if(o.kind==='keeper'){game.flags.keeper=true;say(o.name,['The forest is forgetting itself. The guardian tree once held every memory safe.','Five echoes remain. The old paths answer only to those who listen. Find the first memory by the village well.','Take this little lantern. Let Echo Vision show what ordinary eyes cannot.'],()=>{getMemory(0);save()})}
+  else if(o.kind==='fox'){say(o.name,['You found my den! The woods keep moving when nobody is looking.','I saw a pale trail beside the whispering stone. It appears only when the world is remembered.','Thank you for listening. Take this lucky leaf.'],()=>{if(!game.items.includes('Lucky Leaf'))game.items.push('Lucky Leaf');game.flags.woods=true;notify('Side quest complete: A Fox’s Trust');save()})}
+  else if(o.kind==='scribe'){say(o.name,['The ruins are a clock with its hands removed.','Turn the sun dial until its shadow points to the carved dawn. The sequence is SUN — MOON — STAR.','The second echo waits beneath the central arch.'],()=>{game.flags.ruins=true;save()})}
+  else if(o.kind==='moth'){say(o.name,['The cave sings in three notes. Listen for the low, high, middle pattern.','When the crystal chime answers, the fourth memory will wake.','You have a gentle light about you. Keep it safe.'],()=>{game.flags.cave=true;save()})}
+  else {say(o.name,['I am the Rootheart, the last voice of Aetheria.','You brought the memories home. But what should a forest do with its past?','Choose whether to preserve every memory, let the forest grow beyond them, or share the memories with every living thing.'],()=>{if(game.memories.length===5)endingChoice();else notify('The Rootheart needs all five memories.')})}
+ }else{
+  if(o.type==='well'){if(echo)getMemory(0);else say('The Old Well',['A faint shimmer dances below the water. Something is hidden here.','Perhaps another way of seeing will reveal it.'])}
+  if(o.type==='stone'){if(echo){getMemory(1);say('Whispering Stone',['The stone remembers a promise: no creature should be left behind.']);}else say('Whispering Stone',['A smooth stone hums softly. Press Space to activate Echo Vision.'])}
+  if(o.type==='dial'){
+   if(game.puzzleSolved.dial){notify('The sun dial is already awake.');}
+   else if(!echo){say('Sun Dial',['Three ancient symbols circle the dial. Their faded inscription is unreadable.','Activate Echo Vision, then interact with the dial to uncover its sequence.']);}
+   else openRunePuzzle('dial');
+  }
+  if(o.type==='chime'){
+   if(game.puzzleSolved.chime){notify('The crystal chime sings softly.');}
+   else if(!echo)say('Crystal Chime',['Three crystals tremble in silence.','Echo Vision reveals their lost song: LOW, HIGH, MIDDLE.']);
+   else openRunePuzzle('chime');
+  }
+  if(o.type==='garden'){if(!game.items.includes('Firefly Seed')){game.items.push('Firefly Seed');game.seeds++;notify('Secret found: Firefly Seed ✧');say('Firefly Garden',['A tiny seed glows in your palm.','The old stories say every light begins as a seed.']);save()}else notify('The garden is peaceful. You already found its gift.')}
+  if(o.type==='roots'){if(echo&&game.memories.length>=4){getMemory(4);say('Guardian Roots',['The final memory returns: the forest was never one tree, but every life growing together.']);}else say('Guardian Roots',['A deep pulse sleeps beneath the roots. Bring the other memories, then listen with Echo Vision.'])}
+  if(o.type==='path'){if(echo){notify('A forgotten trail glimmers toward the caves.');player.x=1020;player.y=1000;}else say('Overgrown Trail',['The path seems to end here. A hidden trail may appear in Echo Vision.'])}
+ }
+}
+
+function openRunePuzzle(kind){
+ menuOpen=true;$('menu').style.display='flex';
+ const dial=kind==='dial';
+ const title=dial?'THE ORDER OF DAY':'THE CAVE’S LOST SONG';
+ const prompt=dial?'The echo inscription reads: SUN → MOON → STAR.':'The crystals whisper: LOW → HIGH → MIDDLE.';
+ const symbols=dial?['SUN','MOON','STAR']:['LOW','HIGH','MIDDLE'];
+ const icons=dial?['☼','☾','✦']:['♪','♫','♬'];
+ let chosen=[];
+ $('menuPanel').innerHTML=`<h2>${title}</h2><p>${prompt}</p><div id="runeLine" style="font-size:28px;color:#f5d77b;min-height:42px">_　_　_</div><div class="row" id="runeButtons"></div><p class="small">Select the symbols in the correct order. You can reset and try again.</p><button id="runeReset">Reset</button><button id="runeLeave">Leave puzzle</button>`;
+ const line=$('runeLine'),holder=$('runeButtons');
+ function refresh(){line.textContent=chosen.map(x=>icons[symbols.indexOf(x)]).join('　')||'_　_　_'}
+ symbols.forEach((s,i)=>{let b=document.createElement('button');b.textContent=icons[i]+' '+s;b.onclick=()=>{chosen.push(s);refresh();if(chosen.length===3){let correct=chosen.every((v,j)=>v===symbols[j]);if(correct){game.puzzleSolved[kind]=true;menuOpen=false;$('menu').style.display='none';if(dial){getMemory(2);say('THE SUN DIAL',['The symbols align — SUN, MOON, STAR.','A beam of gold passes through the arch. The third memory rises from the stone.']);}else{getMemory(3);say('THE CRYSTAL CHIME',['Low… high… middle. The cave answers in a voice made of light.','A hidden melody has returned to Aetheria.']);}save()}else{chosen=[];refresh();notify('The sequence fades. Listen to the echo and try again.')}}};holder.appendChild(b)});
+ $('runeReset').onclick=()=>{chosen=[];refresh()};
+ $('runeLeave').onclick=()=>{$('menu').style.display='none';menuOpen=false};
+}
+function endingChoice(){menuOpen=true;$('menu').style.display='flex';$('menuPanel').innerHTML=`<h2>THE ROOTHEART ASKS</h2><p>What should Aetheria do with its memories?</p><button data-end="preserve">Preserve the past</button><button data-end="renew">Let the forest renew</button><button data-end="share">Share every memory</button><p class="small">Your choice shapes the final chapter.</p>`;$('menuPanel').querySelectorAll('[data-end]').forEach(b=>b.onclick=()=>finish(b.dataset.end))}
+function finish(choice){game.ending=choice;menuOpen=false;$('menu').style.display='none';let titles={preserve:'THE EVERGREEN ARCHIVE',renew:'A NEW SPRING',share:'A THOUSAND VOICES'};let lines={preserve:'You preserve every echo. The forest becomes a living library, keeping every promise and every name safe for generations.',renew:'You release the memories into the soil. Aetheria grows in unexpected ways, making room for stories not yet written.',share:'You share the memories with every creature. The forest becomes a chorus, each voice carrying a little piece of the whole.'};say('THE FOREST AWAKENS',[titles[choice],lines[choice],'The guardian tree glows once more. Wherever you walk, the forest remembers — and keeps growing.','Thank you for playing ECHOES OF THE LOST FOREST.'],()=>{game.flags.tree=true;save();showEnd()})}
+function showEnd(){menuOpen=true;$('menu').style.display='flex';$('menuPanel').innerHTML=`<h2>JOURNEY COMPLETE</h2><h1 style="font-size:17px">${game.ending==='preserve'?'THE EVERGREEN ARCHIVE':game.ending==='renew'?'A NEW SPRING':'A THOUSAND VOICES'}</h1><p>You restored the Guardian Tree and completed all five memories.</p><p class="small">Memories: 5/5 · Side quest: ${game.flags.woods?'complete':'unfound'}</p><button id="again">Play again</button><button id="closeEnd">Return to forest</button>`;$('again').onclick=()=>{localStorage.removeItem('echoes-save');location.reload()};$('closeEnd').onclick=()=>{$('menu').style.display='none';menuOpen=false}}
+function openMenu(type){if(dialogue)return;menuOpen=true;$('menu').style.display='flex';let content='';if(type==='pause')content=`<h2>PAUSED</h2><p>The forest is quiet. Take a breath, explorer.</p><button id="resume">Resume</button><button id="saveBtn">Save journey</button><button id="helpBtn">How to play</button><button id="titleBtn">Return to title</button>`;
+if(type==='bag')content=`<h2>YOUR SATCHEL</h2><p>${game.items.length?game.items.map(x=>'✧ '+x).join('<br>'):'Your satchel is empty.'}</p><p class="small">Memory fragments: ${game.memories.length}/5</p><button id="resume">Close</button>`;
+if(type==='map')content=`<h2>FIELD MAP</h2><div style="height:230px;max-width:480px;margin:auto;position:relative;background:#244a35;border:3px solid #9dbb78"><div style="position:absolute;left:7%;top:9%;color:#f4d77d">● Greenwood</div><div style="position:absolute;left:39%;top:17%">● Whispering Woods</div><div style="position:absolute;right:4%;top:25%">● Ruins</div><div style="position:absolute;left:38%;bottom:12%">● Crystal Caves</div><div style="position:absolute;right:4%;bottom:10%">● Guardian Tree</div><div style="position:absolute;left:${Math.min(90,Math.max(2,player.x/world.w*100))}%;top:${Math.min(90,Math.max(2,player.y/world.h*100))}%;color:#fff;font-size:25px">▲</div></div><p class="small">Your marker: ▲ · Discoveries: ${game.memories.length}/5</p><button id="resume">Close map</button>`;
+$('menuPanel').innerHTML=content;
+let resume=$('resume');if(resume)resume.onclick=()=>{$('menu').style.display='none';menuOpen=false};
+if($('saveBtn'))$('saveBtn').onclick=()=>{save();notify('Journey saved.');$('menu').style.display='none';menuOpen=false};
+if($('helpBtn'))$('helpBtn').onclick=()=>{menuOpen=false;openMenu('help')};
+if(type==='help'){$('menuPanel').innerHTML='<h2>HOW TO PLAY</h2><p>Explore the connected forest. Walk close to people and objects and press E. Press Space to reveal hidden echoes and paths. Find five memories, solve the ancient mechanisms, and visit the Rootheart.</p><p>WASD / arrows: move · E: interact · Space: Echo Vision · I: inventory · M: map · Esc: pause</p><button id="resume">Back</button>';$('resume').onclick=()=>openMenu('pause')}
+if($('titleBtn'))$('titleBtn').onclick=()=>{save();$('menu').style.display='none';menuOpen=false;$('titleScreen').style.display='flex';started=false}
+}
+function toggleEcho(){if(menuOpen||dialogue)return;echo=!echo;notify(echo?'ECHO VISION AWAKENED':'Echo Vision resting');updateHud()}
+function keydown(e){let k=e.key.toLowerCase();if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))e.preventDefault();keys[k]=true;if(e.repeat)return;if(k==='e')interact();if(k===' ')toggleEcho();if(k==='i')openMenu('bag');if(k==='m')openMenu('map');if(k==='escape'){if(dialogue){advance()}else if(menuOpen){$('menu').style.display='none';menuOpen=false}else openMenu('pause')}}function keyup(e){keys[e.key.toLowerCase()]=false}
+addEventListener('keydown',keydown);addEventListener('keyup',keyup);addEventListener('blur',()=>keys={});
+$('start').onclick=()=>{started=true;$('titleScreen').style.display='none';say('MIRA, THE KEEPER',['You made it. I was beginning to think the forest had swallowed the road.','Listen closely. Beneath the birdsong, something is missing.','Find the old well when you are ready. The first memory is waiting — and the forest is listening.'],()=>{notify('New quest: Find the first memory.');save()})};
+if(load())$('continue').style.display='inline-block';$('continue').onclick=()=>{started=true;$('titleScreen').style.display='none';notify('Welcome back to Aetheria.');updateHud()};
+$('mInteract').onclick=interact;$('mEcho').onclick=toggleEcho;$('mBag').onclick=()=>openMenu('bag');$('mMap').onclick=()=>openMenu('map');
+let pad=$('pad'),knob=$('knob'),drag=false;pad.addEventListener('pointerdown',e=>{drag=true;pad.setPointerCapture(e.pointerId);setJoy(e)});pad.addEventListener('pointermove',e=>{if(drag)setJoy(e)});pad.addEventListener('pointerup',()=>{drag=false;touch={x:0,y:0};knob.style.transform='translate(0,0)'});pad.addEventListener('pointercancel',()=>{drag=false;touch={x:0,y:0};knob.style.transform='translate(0,0)'});
+function setJoy(e){let r=pad.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),m=Math.min(35,len);if(len){touch={x:dx/len*m/35,y:dy/len*m/35};knob.style.transform=`translate(${dx/len*m}px,${dy/len*m}px)`}}
+function loop(ts){let dt=Math.min(.04,(ts-last)/1000||0);last=ts;game.time+=dt*1000;if(started&&!dialogue&&!menuOpen)move(dt);drawWorld(game.time);updateHud();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
